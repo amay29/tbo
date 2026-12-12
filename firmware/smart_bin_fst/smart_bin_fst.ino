@@ -12,7 +12,6 @@
   #include "secrets.h"
 #else
   #include "secrets.example.h"
-  #warning "secrets.h tidak ditemukan, memakai nilai placeholder dari secrets.example.h"
 #endif
 
 // ============================================================================
@@ -30,10 +29,11 @@ float inorganicDistCm = BIN_HEIGHT_CM;
 float userDistCm = 100.0f;
 float organicFillPct = 0.0f;
 float inorganicFillPct = 0.0f;
-const char* lastWasteType = nullptr;  // "organic", "inorganic", "unknown", atau nullptr
+const char* lastWasteType = nullptr;
 
 // Timer non-blocking berbasis millis()
 unsigned long lastSensorPollMs = 0;
+unsigned long lastDebugPrintMs = 0;
 unsigned long q1StartMs = 0;
 unsigned long q2StartMs = 0;
 unsigned long lastSupabasePollMs = 0;
@@ -44,7 +44,7 @@ Input pendingSerialInput = INPUT_NONE;
 bool pendingWebForceOpen = false;
 String serialLineBuffer = "";
 
-// State internal untuk jeda non-blocking servo 2 (lepas sampah 1,5 detik -> netral -> q0)
+// State internal untuk jeda non-blocking servo 2
 enum SortPhase {
   SORT_IDLE = 0,
   SORT_WAIT_DROP,
@@ -70,7 +70,7 @@ bool isAnyBinFull();
 bool areBothBinsSafe();
 
 // ============================================================================
-// FUNGSI OUTPUT MESIN MEALY (DELTA)
+// FUNGSI OUTPUT MESIN MEALY (LAMBDA)
 // ============================================================================
 
 void out_L_Merah_c_Sync(State from, Input inp, State to) {
@@ -84,23 +84,18 @@ void out_Off_LED_c_Sync(State from, Input inp, State to) {
 }
 
 void out_s_Buka(State from, Input inp, State to) {
-  (void)from;
-  (void)inp;
-  (void)to;
+  (void)from; (void)inp; (void)to;
   servoLid.write(SERVO_LID_OPEN_DEG);
   q1StartMs = millis();
 }
 
 void out_s_Tutup(State from, Input inp, State to) {
-  (void)from;
-  (void)inp;
-  (void)to;
+  (void)from; (void)inp; (void)to;
   servoLid.write(SERVO_LID_CLOSE_DEG);
   q2StartMs = millis();
 }
 
 void out_m_Kiri_c_Sync(State from, Input inp, State to) {
-  // Gerakkan papan pengarah ke wadah organik (kiri), tahan 1,5 detik non-blocking
   servoSort.write(SERVO_SORT_ORGANIC_DEG);
   lastWasteType = "organic";
   sortPhase = SORT_WAIT_DROP;
@@ -114,7 +109,6 @@ void out_m_Kiri_c_Sync(State from, Input inp, State to) {
 }
 
 void out_m_Kanan_c_Sync(State from, Input inp, State to) {
-  // Gerakkan papan pengarah ke wadah anorganik (kanan), tahan 1,5 detik non-blocking
   servoSort.write(SERVO_SORT_INORGANIC_DEG);
   lastWasteType = "inorganic";
   sortPhase = SORT_WAIT_DROP;
@@ -128,13 +122,10 @@ void out_m_Kanan_c_Sync(State from, Input inp, State to) {
 }
 
 void out_u_Residu_c_Sync(State from, Input inp, State to) {
-  // Ekstensi input u:
-  // 1) Servo 2 tetap di posisi netral terlebih dahulu sambil c_Sync mencatat "gagal klasifikasi"
   servoSort.write(SERVO_SORT_NEUTRAL_DEG);
   lastWasteType = "unknown";
   syncToSupabase(from, inp, "c_Sync (gagal klasifikasi), m_Kanan", to, "unknown");
 
-  // 2) Anggap residu ke wadah anorganik (m_Kanan), tahan 1,5 detik lalu kembali ke netral
   servoSort.write(SERVO_SORT_INORGANIC_DEG);
   sortPhase = SORT_WAIT_DROP;
   sortPhaseStartMs = millis();
@@ -147,7 +138,7 @@ void out_u_Residu_c_Sync(State from, Input inp, State to) {
 }
 
 // ============================================================================
-// TABEL TRANSISI MEALY (IDENTIK DENGAN fst/fst_definition.json)
+// TABEL TRANSISI MEALY
 // ============================================================================
 const Transition TRANSITION_TABLE[] = {
   { STATE_Q0, INPUT_F,     out_L_Merah_c_Sync,   "L_Merah, c_Sync",                   STATE_QF },
@@ -175,7 +166,7 @@ float readSingleUltrasonicCm(int trigPin, int echoPin) {
 
   unsigned long duration = pulseIn(echoPin, HIGH, ULTRASONIC_TIMEOUT_US);
   if (duration == 0) {
-    return -1.0f;  // Timeout / tidak ada pantulan
+    return -1.0f;
   }
   return (duration * 0.0343f) / 2.0f;
 }
@@ -189,15 +180,13 @@ float readUltrasonicMedianCm(int trigPin, int echoPin) {
     if (d > 0.5f && d < 400.0f) {
       samples[validCount++] = d;
     }
-    delay(10);  // Jeda pendek antar ping agar tidak saling memantul
+    delay(10);
   }
 
   if (validCount == 0) {
-    // Jika sensor timeout semua, kembalikan tinggi keranjang agar tidak salah memicu penuh
     return BIN_HEIGHT_CM;
   }
 
-  // Urutkan sampel valid (insertion sort sederhana) untuk mengambil median
   for (int i = 1; i < validCount; i++) {
     float key = samples[i];
     int j = i - 1;
@@ -234,6 +223,18 @@ void pollPhysicalSensors() {
 
   organicFillPct = computeFillPercent(organicDistCm);
   inorganicFillPct = computeFillPercent(inorganicDistCm);
+
+  // Cetak pembacaan jarak tiap 1 detik di Serial Monitor untuk pengecekan kabel
+  if (now - lastDebugPrintMs >= 1000) {
+    lastDebugPrintMs = now;
+    Serial.print("# Jarak User: ");
+    Serial.print(userDistCm);
+    Serial.print(" cm | Organik: ");
+    Serial.print(organicDistCm);
+    Serial.print(" cm | Anorganik: ");
+    Serial.print(inorganicDistCm);
+    Serial.println(" cm");
+  }
 }
 
 bool isAnyBinFull() {
@@ -245,7 +246,7 @@ bool areBothBinsSafe() {
 }
 
 // ============================================================================
-// KOMUNIKASI SERIAL (PROTOKOL 115200 BAUD + SIMULATION_MODE)
+// KOMUNIKASI SERIAL (PROTOKOL 115200 BAUD + YOLO)
 // ============================================================================
 
 void emitState(State s) {
@@ -269,7 +270,6 @@ void handleSerialLine(String line) {
   line.trim();
   if (line.length() == 0) return;
 
-  // Perintah klasifikasi dari laptop/YOLO
   if (line == "CLS:organic") {
     pendingSerialInput = INPUT_O;
     return;
@@ -283,7 +283,6 @@ void handleSerialLine(String line) {
     return;
   }
 
-  // Perintah simulasi tanpa sensor fisik
   if (line.startsWith("SIM:")) {
     if (!SIMULATION_MODE) {
       Serial.println("# Abaikan perintah SIM:... karena SIMULATION_MODE = false di config.h");
@@ -292,7 +291,6 @@ void handleSerialLine(String line) {
     String simCmd = line.substring(4);
     simCmd.trim();
     if (simCmd == "f+p" || simCmd == "f,p" || simCmd == "p+f") {
-      // Simulasi f dan p muncul bersamaan: f selalu menang sesuai aturan prioritas q0
       organicDistCm = 2.0f;
       organicFillPct = computeFillPercent(organicDistCm);
       userDistCm = 15.0f;
@@ -323,9 +321,6 @@ void handleSerialLine(String line) {
       pendingSerialInput = INPUT_A;
     } else if (simCmd == "u") {
       pendingSerialInput = INPUT_U;
-    } else {
-      Serial.print("# Perintah simulasi tidak dikenal: ");
-      Serial.println(line);
     }
   }
 }
@@ -373,14 +368,11 @@ void syncToSupabase(State from, Input inp, const char* outputLabel, State to, co
   }
 
   WiFiClientSecure client;
-  // Catatan mahasiswa: setInsecure() dipakai agar mudah di praktikum tanpa mengurus sertifikat CA.
-  // Untuk produksi, pasang root CA Supabase menggunakan client.setCACert(...).
   client.setInsecure();
 
   HTTPClient http;
   String baseUrl = String(SUPABASE_URL);
 
-  // 1. PATCH status terkini pada baris tunggal id=1 di bin_status
   {
     String url = baseUrl + "/rest/v1/bin_status?id=eq.1";
     if (http.begin(client, url)) {
@@ -409,7 +401,6 @@ void syncToSupabase(State from, Input inp, const char* outputLabel, State to, co
     }
   }
 
-  // 2. POST riwayat transisi ke bin_events (created_at diisi otomatis oleh server)
   {
     String url = baseUrl + "/rest/v1/bin_events";
     if (http.begin(client, url)) {
@@ -504,12 +495,10 @@ void updateSortSequence() {
 
   unsigned long elapsed = millis() - sortPhaseStartMs;
   if (sortPhase == SORT_WAIT_DROP && elapsed >= DROP_HOLD_DURATION_MS) {
-    // Setelah jeda lepas-sampah 1,5 detik, kembalikan papan pengarah ke netral (90 derajat)
     servoSort.write(SERVO_SORT_NEUTRAL_DEG);
     sortPhase = SORT_WAIT_SETTLE;
     sortPhaseStartMs = millis();
   } else if (sortPhase == SORT_WAIT_SETTLE && elapsed >= SERVO_SETTLE_MS) {
-    // Papan pengarah sudah kembali netral -> barulah resmi masuk kembali ke q0
     sortPhase = SORT_IDLE;
     if (!pendingSyncAlreadyDone) {
       syncToSupabase(
@@ -527,27 +516,23 @@ void updateSortSequence() {
 }
 
 Input readInput() {
-  // Jangan baca input baru saat servo 2 sedang menyelesaikan jeda lepas sampah -> netral
   if (sortPhase != SORT_IDLE) {
     return INPUT_NONE;
   }
 
-  // Ambil satu input serial yang masuk jika ada
   Input serialInp = pendingSerialInput;
   pendingSerialInput = INPUT_NONE;
 
-  // Cek perintah Force Open dari Web Dashboard
   bool webW = pendingWebForceOpen;
   pendingWebForceOpen = false;
 
   switch (currentState) {
     case STATE_Q0: {
-      // Aturan prioritas di q0: cek f lebih dulu; abaikan p dan w jika penuh
       if (SIMULATION_MODE) {
         if (serialInp == INPUT_F) return INPUT_F;
         if (webW || serialInp == INPUT_W) return INPUT_W;
         if (serialInp == INPUT_P) return INPUT_P;
-        if (serialInp != INPUT_NONE) return serialInp;  // Teruskan input lain agar teruji di step()
+        if (serialInp != INPUT_NONE) return serialInp;
         return INPUT_NONE;
       } else {
         if (isAnyBinFull()) return INPUT_F;
@@ -569,7 +554,6 @@ Input readInput() {
       if (serialInp == INPUT_O || serialInp == INPUT_A || serialInp == INPUT_U) {
         return serialInp;
       }
-      // Jika laptop tidak menjawab dalam 6 detik setelah STATE:q2 -> input ekstensi u
       if (millis() - q2StartMs >= CLASSIFY_TIMEOUT_MS) {
         return INPUT_U;
       }
@@ -578,15 +562,14 @@ Input readInput() {
     }
 
     case STATE_QF: {
-      // Di qF, tutup terkunci (input p dan w diabaikan), hanya cek kapasitas aman (n)
       if (SIMULATION_MODE) {
         if (serialInp == INPUT_N) return INPUT_N;
-        if (webW) return INPUT_W;  // Akan diabaikan secara resmi di step()
+        if (webW) return INPUT_W;
         if (serialInp != INPUT_NONE) return serialInp;
         return INPUT_NONE;
       } else {
         if (areBothBinsSafe()) return INPUT_N;
-        if (webW) return INPUT_W;  // Akan diabaikan oleh tabel transisi
+        if (webW) return INPUT_W;
         if (serialInp != INPUT_NONE) return serialInp;
         return INPUT_NONE;
       }
@@ -607,7 +590,6 @@ void step(Input inp) {
       State prevState = currentState;
       t.outputFn(prevState, inp, t.nextState);
 
-      // Untuk q2 -> q0, transisi resmi ke q0 diselesaikan setelah servo 2 kembali netral
       if (sortPhase == SORT_IDLE) {
         currentState = t.nextState;
         logTransition(prevState, inp, t.outputLabel, currentState);
@@ -617,7 +599,6 @@ void step(Input inp) {
     }
   }
 
-  // Input tidak valid untuk state saat ini -> abaikan tanpa crash
   Serial.print("[");
   Serial.print(stateToStr(currentState));
   Serial.print("] --");
@@ -647,7 +628,6 @@ void setup() {
   servoLid.attach(PIN_SERVO_LID, 500, 2400);
   servoSort.attach(PIN_SERVO_SORT, 500, 2400);
 
-  // Posisi awal aman: tutup tertutup, papan pengarah netral
   servoLid.write(SERVO_LID_CLOSE_DEG);
   servoSort.write(SERVO_SORT_NEUTRAL_DEG);
 

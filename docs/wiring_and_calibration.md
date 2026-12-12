@@ -10,8 +10,8 @@
 | Ultrasonik 2 (Organik) | `ECHO` | `GPIO 27` | Input echo (pakai pembagi tegangan 5V -> 3.3V) |
 | Ultrasonik 3 (Anorganik) | `TRIG` | `GPIO 26` | Output trigger |
 | Ultrasonik 3 (Anorganik) | `ECHO` | `GPIO 25` | Input echo (pakai pembagi tegangan 5V -> 3.3V) |
-| Servo 1 (Tutup Utama) | `Signal (Oranye/Kuning)` | `GPIO 18` | PWM 50 Hz (`0°` tutup, `90°` buka) |
-| Servo 2 (Papan Pengarah) | `Signal (Oranye/Kuning)` | `GPIO 19` | PWM 50 Hz (`90°` netral, `30°` kiri, `150°` kanan) |
+| Servo 1 (Tutup Utama) | `Signal (Oranye/Kuning)` | `GPIO 19` | PWM 50 Hz (`0°` tutup, `90°` buka) |
+| Servo 2 (Papan Pengarah) | `Signal (Oranye/Kuning)` | `GPIO 18` | PWM 50 Hz (`90°` netral, `30°` kiri, `150°` kanan) |
 | LED Merah (Indikator Penuh) | `Anoda (+)` | `GPIO 2` | Seri resistor `220 Ohm` ke `GND` |
 
 > Catatan: Semua pin dapat diubah di `firmware/smart_bin_fst/config.h`. Catatan khusus `GPIO 12` pada beberapa board ESP32 tidak boleh ditarik HIGH saat boot; pada HC-SR04 normal kondisi idle `ECHO` adalah LOW sehingga aman, namun jika ingin ekstra aman saat upload/boot, Anda dapat memindahkan `PIN_US_USER_ECHO` ke `GPIO 34` atau `GPIO 35` (input-only).

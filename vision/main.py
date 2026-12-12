@@ -188,6 +188,9 @@ def main() -> None:
                 window_samples.append(pred)
                 elapsed = time.monotonic() - window_start
                 status_note = f"Mengklasifikasi q2 ({elapsed:.1f}/{window_sec:.1f}s)"
+                # Cetak frame ke console setiap ~10 frame agar tidak spam
+                if len(window_samples) % 10 == 1:
+                    log_msg(f"  -> Sedang melihat: '{pred.raw_label}' (conf: {pred.confidence:.2f}) => dipetakan ke: '{pred.mapped_class}'")
 
                 if elapsed >= window_sec:
                     vote = aggregate_window_votes(

@@ -5,13 +5,57 @@ Ubah atau tambahkan entri di WASTE_CLASS_MAPPING sesuai nama kelas dataset Anda.
 
 from __future__ import annotations
 
-# Pemetaan ke 2 kelas akhir sistem FST: "organic" dan "inorganic"
+# Pemetaan "organic" dan "inorganic"
 WASTE_CLASS_MAPPING: dict[str, str] = {
     # Dataset Kaggle "Waste Classification data" (techsash): O = Organic, R = Recyclable
     "o": "organic",
     "r": "inorganic",
     "organic": "organic",
     "recyclable": "inorganic",
+
+    # Label Pretrained ImageNet (YOLO11n-cls) 
+    "banana": "organic",
+    "apple": "organic",
+    "orange": "organic",
+    "lemon": "organic",
+    "strawberry": "organic",
+    "pineapple": "organic",
+    "cucumber": "organic",
+    "bell_pepper": "organic",
+    "head_cabbage": "organic",
+    "broccoli": "organic",
+    "cauliflower": "organic",
+    "mushroom": "organic",
+    "bakery": "organic",
+    "bagel": "organic",
+    "pretzel": "organic",
+    "cheeseburger": "organic",
+    "hotdog": "organic",
+    "pizza": "organic",
+    "burrito": "organic",
+    "plate": "inorganic",
+    "water_bottle": "inorganic",
+    "water_jug": "inorganic",
+    "hair_spray": "inorganic",
+    "crossword_puzzle": "inorganic",
+    "pop_bottle": "inorganic",
+    "beer_bottle": "inorganic",
+    "wine_bottle": "inorganic",
+    "cup": "inorganic",
+    "coffee_mug": "inorganic",
+    "beer_glass": "inorganic",
+    "can_opener": "inorganic",
+    "plastic_bag": "inorganic",
+    "packet": "inorganic",
+    "carton": "inorganic",
+    "box": "inorganic",
+    "cellular_telephone": "inorganic",
+    "cellphone": "inorganic",
+    "notebook": "inorganic",
+    "laptop": "inorganic",
+    "mouse": "inorganic",
+    "pen": "inorganic",
+    "lighter": "inorganic",
 
     # Label Bahasa Indonesia / Inggris umum untuk sampah organik
     "organik": "organic",

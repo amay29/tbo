@@ -118,10 +118,12 @@ class WasteYoloClassifier:
             raise ValueError("YOLO_TASK harus 'classify' atau 'detect'.")
 
         if not self.model_path.exists():
-            raise FileNotFoundError(
-                f"File model tidak ditemukan di '{self.model_path}'. "
-                "Jalankan train.py terlebih dahulu atau perbaiki MODEL_PATH di .env."
+            fallback_model = "yolo11n-cls.pt" if self.task == "classify" else "yolo11n.pt"
+            print(
+                f"[INFO] Model custom '{self.model_path}' belum ditemukan (belum ditraining). "
+                f"Menggunakan pretrained '{fallback_model}' otomatis agar demo kamera langsung jalan..."
             )
+            self.model_path = Path(fallback_model)
 
         # Import di dalam __init__ agar modul voting bisa diuji tanpa paket ultralytics terpasang
         from ultralytics import YOLO

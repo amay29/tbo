@@ -89,11 +89,56 @@ export function DashboardClient() {
 
   useEffect(() => {
     if (!configured) {
+      // Mode Demo Visual Otomatis: Tampilkan data realistis agar video presentasi langsung jalan
+      setUserEmail("admin@smartsampah.id (Mode Demo)");
+      setStatus({
+        id: 1,
+        current_state: "q0",
+        organic_fill_pct: 35.0,
+        inorganic_fill_pct: 42.0,
+        is_full: false,
+        last_waste_type: "inorganic",
+        updated_at: new Date().toISOString(),
+      });
+      setEvents([
+        {
+          id: 1,
+          created_at: new Date().toISOString(),
+          from_state: "q2",
+          input: "a",
+          output: "m_Kanan, c_Sync",
+          to_state: "q0",
+          waste_type: "inorganic",
+          organic_fill_pct: 35.0,
+          inorganic_fill_pct: 42.0,
+        },
+        {
+          id: 2,
+          created_at: new Date(Date.now() - 60000).toISOString(),
+          from_state: "q1",
+          input: "delay",
+          output: "s_Tutup",
+          to_state: "q2",
+          waste_type: null,
+          organic_fill_pct: 35.0,
+          inorganic_fill_pct: 40.0,
+        },
+        {
+          id: 3,
+          created_at: new Date(Date.now() - 120000).toISOString(),
+          from_state: "q0",
+          input: "p",
+          output: "s_Buka",
+          to_state: "q1",
+          waste_type: null,
+          organic_fill_pct: 35.0,
+          inorganic_fill_pct: 40.0,
+        },
+      ]);
+      setTodayOrganic(3);
+      setTodayInorganic(5);
       setAuthChecked(true);
       setIsLoadingData(false);
-      setErrorMessage(
-        "Variabel NEXT_PUBLIC_SUPABASE_URL dan NEXT_PUBLIC_SUPABASE_ANON_KEY belum diatur."
-      );
       return;
     }
 
