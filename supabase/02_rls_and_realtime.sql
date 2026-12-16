@@ -18,6 +18,7 @@ DROP POLICY IF EXISTS "ESP32 anon dapat mencatat riwayat kejadian" ON public.bin
 DROP POLICY IF EXISTS "Admin dapat membaca perintah" ON public.bin_commands;
 DROP POLICY IF EXISTS "Admin dapat mengirim perintah force_open" ON public.bin_commands;
 DROP POLICY IF EXISTS "ESP32 anon dapat membaca perintah tertunda" ON public.bin_commands;
+DROP POLICY IF EXISTS "ESP32 anon dapat membaca perintah" ON public.bin_commands;
 DROP POLICY IF EXISTS "ESP32 anon dapat menandai perintah selesai" ON public.bin_commands;
 
 -- ----------------------------------------------------------------------------
@@ -40,6 +41,9 @@ ON public.bin_commands
 FOR SELECT
 TO authenticated
 USING (true);
+-- Catatan: policy SELECT anon di bin_commands memakai USING (true) karena PATCH
+-- processed=true ditolak (401) bila baris hasil update tidak lolos policy SELECT.
+-- Saat polling, sebaiknya request memakai filter ?processed=eq.false.
 
 CREATE POLICY "Admin dapat mengirim perintah force_open"
 ON public.bin_commands
@@ -65,11 +69,11 @@ FOR INSERT
 TO anon
 WITH CHECK (true);
 
-CREATE POLICY "ESP32 anon dapat membaca perintah tertunda"
+CREATE POLICY "ESP32 anon dapat membaca perintah"
 ON public.bin_commands
 FOR SELECT
 TO anon
-USING (processed = false);
+USING (true);
 
 CREATE POLICY "ESP32 anon dapat menandai perintah selesai"
 ON public.bin_commands
